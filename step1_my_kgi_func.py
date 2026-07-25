@@ -77,7 +77,7 @@ class mykgi:
     def extract_inv_summy(self) -> pd.DataFrame:
         my_summary = self.get_stock_summary()
         my_dump = my_summary[
-            ["Symbol", "SymbolName", "NETQTY0", "AVG_PRICE0", "ASSET", "NETPL_TWD", "O_RQTY0"]
+            ["Symbol", "SymbolName", "NETQTY0", "AVG_PRICE0", "ASSET", "NETPL_TWD", "NETPL", "O_RQTY0"]
         ].copy()
 
         my_dump['Symbol'] = my_dump['Symbol'].astype(str)
@@ -86,7 +86,7 @@ class mykgi:
             my_dump[col] = self._clean_numeric(my_dump[col])
 
         date_str = datetime.now().strftime("%Y%m%d")
-        out_filename = f"my_summary_{date_str}"
+        out_filename = f"{date_str}_my_summary"
 
         result = self.export_and_logout(my_dump, "./output_dir", out_filename)
         if not result["success"]:
@@ -113,13 +113,39 @@ class mykgi:
                     "weight_pct": weight_pct,
                 })
         return holdings
-
+   
     def get_kgi_summary(self) -> pd.DataFrame:
         if not self.login():
             raise RuntimeError("登入失敗，無法取得持股資料")
         return self.extract_inv_summy()
-
+       
     def get_kgi_holdings(self) -> list[dict]:
         """給前一版 run_daily_check() 直接使用的入口"""
         my_dump = self.get_kgi_summary()
         return self.to_holdings_list(my_dump)
+
+    def get_kgi_holdings_custom(self) -> list[dict]:
+        my_dump = self.get_kgi_summary_custom()
+        return self.to_holdings_list(my_dump)
+
+    def get_kgi_summary_custom(self) -> pd.DataFrame:
+        column = ["Symbol", "SymbolName", "NETQTY0", "AVG_PRICE0", "ASSET", "NETPL_TWD", "NETPL", "O_RQTY"  ]
+        data = [ 
+                 ["0050", "元大台灣50", 5000, 100, 0, 0, 0, 0],
+                 ["0056", "元大高股息", 12000, 50, 0, 0, 0, 0],
+                 ["009814", "富邦SP500",  10000, 50, 0, 0, 0, 0]
+         ]       
+        df = pd.DataFrame(data, columns=column)
+        return df
+
+    def get_kgi_holdings_custom(self) -> list[dict]:
+        """給自定義持股資料使用的入口"""
+        my_dump = self.get_kgi_summary_custom()
+        return self.to_holdings_list(my_dump)
+
+def get_kgi_holdings(holding_custom_sel:int = 0) -> list[dict]:
+    client = mykgi()
+    if holding_custom_sel == 0:        
+        return client.get_kgi_holdings()  # 已包含 login -> 取得庫存 -> 轉格式 -> logout
+    else:                
+        return client.get_kgi_holdings_custom()  # 已包含 login -> 取得庫存 -> 轉格式 -> logout
