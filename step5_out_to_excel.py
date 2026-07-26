@@ -35,7 +35,7 @@ def _autofit_columns(worksheet, df: pd.DataFrame, min_width: int = 6, max_width:
         text = str(value)
         length = 0
         for ch in text:
-            length += 3 if ord(ch) > 127 else 1
+            length += 5 if ord(ch) > 127 else 1
         return length
 
     for col_idx, col_name in enumerate(df.columns, start=1):

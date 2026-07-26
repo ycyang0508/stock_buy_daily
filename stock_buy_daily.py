@@ -38,7 +38,7 @@ def _get_stock_name_map(token: str = "") -> dict:
 
 
 # ---------- 主流程 ----------
-def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :int = 2.2, output_dir: str = "./output_dir/", write_excel: bool = True):
+def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, output_dir: str = "./output_dir/", write_excel: bool = True):
     holdings = step1_my_kgi_func.get_kgi_holdings(holding_custom_sel)
     orders = []
     all_results = []
@@ -113,11 +113,11 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :int = 2.2, output
 
 
 if __name__ == "__main__":
-    today_orders = run_daily_check(0,2.0)
+    today_orders = run_daily_check(0)
     for o in today_orders:
         print(f"[scope={o['scope']}] {o['stock_no']} {o['stock_name']}: 建議買進 @ {o['price']}｜原因：{o['reasons']}")
 
-    today_orders = run_daily_check(1,2.5)
+    today_orders = run_daily_check(1)
     for o in today_orders:
         print(f"[scope={o['scope']}] {o['stock_no']} {o['stock_name']}: 建議買進 @ {o['price']}｜原因：{o['reasons']}")
 

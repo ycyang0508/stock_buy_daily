@@ -64,3 +64,12 @@ def fetch_finmind_history(stock_no: str, months_back: int = 6, token: str = FINM
         return df
 
     return df.sort_values("date").reset_index(drop=True)
+
+def to_weekly(daily_df: pd.DataFrame, price_col="close") -> pd.DataFrame:
+    """
+    把每日股價resample成週資料，取每週最後一個交易日的收盤價作為代表
+    'W-FRI' 代表每週以週五為結尾切分（可依市場調整成 'W-SUN' 等）
+    """
+    weekly = daily_df[price_col].resample("W-FRI").last().to_frame()
+    weekly.columns = [price_col]
+    return weekly

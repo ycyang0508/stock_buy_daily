@@ -14,48 +14,34 @@ def cal_weight_pct_score(holding_info: dict, reasons: list) -> float:
         reasons.append(f"weight_pct={weight_pct:.1f} 高持股")
     return score
 
-def cal_rssi_score(df: pd.DataFrame, reasons: list) -> float:
+def cal_ma_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) -> float:
+    """
+    改用乖離率(close/ma20-1)的相對百分位判斷，取代絕對的 close<ma:
+    - 多頭排列: 找乖離率相對低點(股價相對均線的健康回檔) -> 加分
+    - 空頭排列: 乖離率長期為負是常態，只在乖離率"相對更負"(加速趕底)時才示警扣分
+    - 盤整格局: 維持中性，不加不扣分
+    """
     score = 0
+    if len(df) < lookback:
+        return score
+
     latest = df.iloc[-1]
-    if latest["rsi14"] < 35:
-        score += 1
-        reasons.append(f"RSI14={latest['rsi14']:.1f} 過度賣出")
-    elif latest["rsi14"] > 75:
-        score -= 1
-        reasons.append(f"RSI14={latest['rsi14']:.1f} 過度買入")
-    return score       
+    regime = detect_trend_regime(df)
 
-def cal_ma5_score(df: pd.DataFrame, reasons: list) -> float:
-    score = 0
-    latest = df.iloc[-1]
-    if latest["close"] < latest["ma5"]:
-        score += 0.2
-        reasons.append("現價低於MA5")
-    return score
+    bias20 = df["close"] / df["ma20"] - 1
+    latest_bias = bias20.iloc[-1]
+    recent_bias = bias20.tail(lookback)
+    pct_rank = (recent_bias < latest_bias).sum() / len(recent_bias)
 
-def cal_ma20_score(df: pd.DataFrame, reasons: list) -> float:
-    score = 0
-    latest = df.iloc[-1]
-    if latest["close"] < latest["ma20"]:
-        score += 0.5
-        reasons.append("現價低於MA20")
-    return score
+    if regime == "bullish":
+        if pct_rank <= 0.2:
+            score += 1
+            reasons.append(f"多頭排列中乖離率{latest_bias:.1%}為近{lookback}期相對低點，健康回檔布局點")
+    elif regime == "bearish":
+        if pct_rank <= 0.2:
+            score -= 0.5
+            reasons.append(f"空頭排列中乖離率{latest_bias:.1%}為近{lookback}期相對更負(加速趕底)，風險加大")
 
-def cal_ma60_score(df: pd.DataFrame, reasons: list) -> float:
-    score = 0
-    latest = df.iloc[-1]
-    if latest["close"] < latest["ma60"]:
-        score += 1
-        reasons.append("現價低於MA60")
-    return score
-
-
-def cal_ma_score(latest: pd.Series, reasons: list) -> float:
-    # MA5/MA20/MA60 各自獨立判斷、獨立加總，不互斥
-    score = 0
-    score += cal_ma5_score(latest, reasons)
-    score += cal_ma20_score(latest, reasons)
-    score += cal_ma60_score(latest, reasons)
     return score
 
 def cal_macd_score(df: pd.DataFrame, reasons: list) -> float:
@@ -70,34 +56,78 @@ def cal_macd_score(df: pd.DataFrame, reasons: list) -> float:
     elif dead_cross:
         score -= 0.5
         reasons.append("MACD死亡交叉，中期動能轉弱")
-    else:
-        score -= 0.2
-        reasons.append("中期動能不變")
+    
     return score
 
-def decide_buy(df: pd.DataFrame, holding_info : dict | None = None, buy_scope_thr :int = 2.2) -> dict:
-    """
-    簡單規則式決策（可替換成訓練過的 ML 模型）：
-    - RSI < 35（相對低檔）且 close < ma（低於均線）→ 買入訊號
-    - 若持有成本 avg_cost 存在，且現價已高於成本一定比例，降低訊號權重
-    """
 
-    avg_cost=holding_info.get("avg_cost") if holding_info else None
-    weight_pct = holding_info.get("weight_pct") if holding_info else None
 
+def detect_trend_regime(df: pd.DataFrame) -> str:
+    """依均線排列判斷目前所處的趨勢格局"""
+    latest = df.iloc[-1]
+    if latest["ma5"] > latest["ma20"] > latest["ma60"]:
+        return "bullish"
+    elif latest["ma5"] < latest["ma20"] < latest["ma60"]:
+        return "bearish"
+    else:
+        return "sideways"
+
+
+def cal_rsi_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) -> float:
+    score = 0
+    if len(df) < lookback:
+        return score
+
+    latest = df.iloc[-1]
+    regime = detect_trend_regime(df)
+    recent_rsi = df["rsi14"].tail(lookback)
+    pct_rank = (recent_rsi < latest["rsi14"]).sum() / len(recent_rsi)
+    rsi_val = latest["rsi14"]          # 就是最新一筆的RSI14數值
+
+    if regime == "bullish":
+        if pct_rank <= 0.2:
+            score += 1
+            reasons.append(f"多頭排列中RSI14={rsi_val:.1f}位於近{lookback}期相對低點(百分位{pct_rank:.0%})，回檔布局點")
+    elif regime == "bearish":
+        if pct_rank >= 0.8:
+            score -= 0.8
+            reasons.append(f"空頭排列中RSI14={rsi_val:.1f}位於近{lookback}期相對高點(百分位{pct_rank:.0%})，反彈動能近盡，加碼應更謹慎")
+        elif pct_rank <= 0.2:
+            score += 0.3
+            reasons.append(f"空頭排列但RSI14={rsi_val:.1f}仍為相對低點，小額謹慎加碼")
+    else:
+        long_term_bullish = latest["close"] > latest["ma60"]
+        if long_term_bullish:
+            if rsi_val < 35:
+                score += 1
+                reasons.append(f"盤整格局但中長期偏多(close>MA60)，RSI14={rsi_val:.1f} 逢低布局")
+            elif rsi_val > 75:
+                score -= 1
+                reasons.append(f"盤整格局但中長期偏多(close>MA60)，RSI14={rsi_val:.1f} 過熱應減碼")
+        else:
+            if rsi_val > 75:
+                score -= 0.5
+                reasons.append(f"盤整格局但中長期偏空(close<MA60)，RSI14={rsi_val:.1f} 反彈過熱，提高警覺")
+            elif rsi_val < 35:
+                score += 0.3
+                reasons.append(f"盤整格局但中長期偏空(close<MA60)，RSI14={rsi_val:.1f} 小額謹慎布局")
+
+    reasons.append(f"目前趨勢格局: {regime}")
+    return score
+
+def decide_buy(df: pd.DataFrame, holding_info: dict | None = None, buy_scope_thr:float=0) -> dict:
+    """
+    buy_scope_thr
+    1.0–1.3	約1-2個較強訊號(如RSI相對低點+小額weight_pct加分)	訊號寬鬆，適合想要更多候選標的、自己再篩選一次
+    1.5–1.8	需要2個中強訊號同時出現(如RSI回檔+MACD黃金交叉)	中等嚴格，兼顧訊號數量與品質，較適合大多數情境
+    2.0–2.3	需要3個訊號同時成立	較嚴格，排除掉只有單一訊號的雜訊，聚焦真正共振的機會
+    ≥2.5	幾乎要4個訊號全部到齊	非常嚴格，觸發次數會很少，適合資金有限、只想抓最強共振訊號
+    """
     latest = df.iloc[-1]
     score = 0
     reasons = []
-    
     score += cal_weight_pct_score(holding_info, reasons)
-    score += cal_rssi_score(df, reasons)    
-    score += cal_ma_score(df, reasons)    
-    score += cal_macd_score(df,reasons)
-       
+    score += cal_rsi_score_adaptive(df, reasons)
+    score += cal_ma_score_adaptive(df, reasons)   # 這裡從 cal_ma_score 改成新版
+    score += cal_macd_score(df, reasons)
     buy_signal = score >= buy_scope_thr
-    return {
-        "buy": buy_signal,
-        "score": score,
-        "close": latest["close"],
-        "reasons": reasons
-    }
+    return {"buy": buy_signal, "score": round(score, 2), "close": latest["close"], "reasons": reasons}
