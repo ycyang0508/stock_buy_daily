@@ -124,28 +124,8 @@ class mykgi:
         my_dump = self.get_kgi_summary()
         return self.to_holdings_list(my_dump)
 
-    def get_kgi_holdings_custom(self) -> list[dict]:
-        my_dump = self.get_kgi_summary_custom()
-        return self.to_holdings_list(my_dump)
+       
 
-    def get_kgi_summary_custom(self) -> pd.DataFrame:
-        column = ["Symbol", "SymbolName", "NETQTY0", "AVG_PRICE0", "ASSET", "NETPL_TWD", "NETPL", "O_RQTY"  ]
-        data = [ 
-                 ["0050", "元大台灣50", 5000, 100, 0, 0, 0, 0],
-                 ["0056", "元大高股息", 12000, 50, 0, 0, 0, 0],
-                 ["009814", "富邦SP500",  10000, 50, 0, 0, 0, 0]
-         ]       
-        df = pd.DataFrame(data, columns=column)
-        return df
-
-    def get_kgi_holdings_custom(self) -> list[dict]:
-        """給自定義持股資料使用的入口"""
-        my_dump = self.get_kgi_summary_custom()
-        return self.to_holdings_list(my_dump)
-
-def get_kgi_holdings(holding_custom_sel:int = 0) -> list[dict]:
+def get_kgi_holdings() -> list[dict]:
     client = mykgi()
-    if holding_custom_sel == 0:        
-        return client.get_kgi_holdings()  # 已包含 login -> 取得庫存 -> 轉格式 -> logout
-    else:                
-        return client.get_kgi_holdings_custom()  # 已包含 login -> 取得庫存 -> 轉格式 -> logout
+    return client.get_kgi_holdings()  # 已包含 login -> 取得庫存 -> 轉格式 -> logout    

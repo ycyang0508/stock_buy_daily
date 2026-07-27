@@ -3,7 +3,7 @@ import numpy as np
 import requests
 from datetime import date, timedelta
 
-FINMIND_URL = "https://api.finmindtrade.com/api/v4/data"
+FINMIND_URL = "https://api.finmindtrade.com/api/v4/data?"
 FINMIND_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjoieWN5YW5nIiwiZW1haWwiOiJ5Yy5hODg1MDYwN0BnbWFpbC5jb20iLCJ0b2tlbl92ZXJzaW9uIjoxfQ.hhlN_29hlvgohDy2C7_Mpdc0gXO2a8dzj_2Mg8sOCyM"  # 選填：到 https://finmindtrade.com/ 註冊取得 token，可提高 rate limit
 
 def fetch_finmind_stock(stock_no: str, start_date: str, end_date: str = None, token: str = FINMIND_TOKEN) -> pd.DataFrame:
@@ -65,11 +65,3 @@ def fetch_finmind_history(stock_no: str, months_back: int = 6, token: str = FINM
 
     return df.sort_values("date").reset_index(drop=True)
 
-def to_weekly(daily_df: pd.DataFrame, price_col="close") -> pd.DataFrame:
-    """
-    把每日股價resample成週資料，取每週最後一個交易日的收盤價作為代表
-    'W-FRI' 代表每週以週五為結尾切分（可依市場調整成 'W-SUN' 等）
-    """
-    weekly = daily_df[price_col].resample("W-FRI").last().to_frame()
-    weekly.columns = [price_col]
-    return weekly

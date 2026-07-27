@@ -22,6 +22,7 @@
     <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="step1_stocklist_func.py" />
     <Compile Include="step2_my_finmind_func.py" />
     <Compile Include="step2_my_twse_func.py" />
     <Compile Include="step3_indicators.py" />

@@ -361,3 +361,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+/output_dir/20260726_daily_check_sel0.xlsx
+/output_dir/20260726_daily_check_sel1.xlsx
+/output_dir/20260726_my_summary.csv
+/output_dir/20260726_my_summary.html
+/output_dir/20260726_my_summary.xlsx
+/output_dir/20260727_daily_check_sel1.xlsx

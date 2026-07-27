@@ -8,6 +8,7 @@ import requests
 from datetime import date, timedelta
 
 import step1_my_kgi_func
+import step1_stocklist_func
 import step2_my_twse_func
 import step2_my_finmind_func
 import step3_indicators
@@ -39,7 +40,11 @@ def _get_stock_name_map(token: str = "") -> dict:
 
 # ---------- 主流程 ----------
 def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, output_dir: str = "./output_dir/", write_excel: bool = True):
-    holdings = step1_my_kgi_func.get_kgi_holdings(holding_custom_sel)
+    if (holding_custom_sel == 0):
+        holdings = step1_my_kgi_func.get_kgi_holdings()
+    else:
+        holdings = step1_stocklist_func.get_stock_list()
+
     orders = []
     all_results = []
     indicator_records = []
@@ -107,6 +112,9 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
     if write_excel:
         step5_out_to_excel._export_to_excel(all_results, indicator_records, holding_custom_sel, output_dir)
 
+    for o in orders:
+        print(f"[scope={o['scope']}] {o['stock_no']} {o['stock_name']}: 建議買進 @ {o['price']}｜原因：{o['reasons']}")
+
     return orders
 
 
@@ -114,13 +122,5 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
 
 if __name__ == "__main__":
     today_orders = run_daily_check(0)
-    for o in today_orders:
-        print(f"[scope={o['scope']}] {o['stock_no']} {o['stock_name']}: 建議買進 @ {o['price']}｜原因：{o['reasons']}")
-
     today_orders = run_daily_check(1)
-    for o in today_orders:
-        print(f"[scope={o['scope']}] {o['stock_no']} {o['stock_name']}: 建議買進 @ {o['price']}｜原因：{o['reasons']}")
-
-    # 測試用
-    # holdings = get_kgi_holdings()
-    # print(holdings)
+    
