@@ -9,7 +9,7 @@ from datetime import datetime
 def get_stock_summary() -> pd.DataFrame:
     column = ["Symbol", "SymbolName", "NETQTY0", "AVG_PRICE0", "ASSET", "NETPL_TWD", "NETPL", "O_RQTY"  ]
     data = [ 
-            ["0050", "元大台灣50", 5000, 100, 0, 0, 0, 0]
+            ["2851", "中再保", 5000, 100, 0, 0, 0, 0]
     ]       
     df = pd.DataFrame(data, columns=column)
     return df

@@ -12,6 +12,7 @@ import step1_stocklist_func
 import step2_my_twse_func
 import step2_my_finmind_func
 import step3_indicators
+import step3_process_op
 import step4_buy_decide
 import step5_out_to_excel
 
@@ -56,7 +57,7 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
         stock_name = stock_name_map.get(stock_no, "")
 
         # hist = step2_my_twse_func.fetch_twse_history(stock_no, months_back=6)
-        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=6)
+        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=36)
         if hist.empty:
             all_results.append({
                 "scope": 0,
@@ -78,6 +79,9 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
         hist["stock_no"] = stock_no
         hist["stock_name"] = stock_name
         indicator_records.append(hist)
+    
+        step3_process_op.do_process_op(hist)
+
 
         # decision = step4_buy_decide.ma20_decide_buy(hist, holding_info=h)
         decision = step4_buy_decide.decide_buy(hist, holding_info=h,buy_scope_thr=buy_scope_thr)
@@ -121,6 +125,6 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
 
 
 if __name__ == "__main__":
-    today_orders = run_daily_check(0)
+    #today_orders = run_daily_check(0)
     today_orders = run_daily_check(1)
     

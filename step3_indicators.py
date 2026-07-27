@@ -25,5 +25,5 @@ def calculate_macd(df, fast=12, slow=26, signal=9):
 
 def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
     dfOut_s = compute_short_index(df)
-    dfOut = calculate_macd(dfOut_s)
+    dfOut = calculate_macd(dfOut_s)   
     return dfOut

@@ -26,6 +26,7 @@
     <Compile Include="step2_my_finmind_func.py" />
     <Compile Include="step2_my_twse_func.py" />
     <Compile Include="step3_indicators.py" />
+    <Compile Include="step3_process_op.py" />
     <Compile Include="step4_buy_decide.py" />
     <Compile Include="step5_out_to_excel.py" />
     <Compile Include="stock_buy_daily.py" />
