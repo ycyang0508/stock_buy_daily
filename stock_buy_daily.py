@@ -57,7 +57,7 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
         stock_name = stock_name_map.get(stock_no, "")
 
         # hist = step2_my_twse_func.fetch_twse_history(stock_no, months_back=6)
-        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=36)
+        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=120)
         if hist.empty:
             all_results.append({
                 "scope": 0,
@@ -80,7 +80,7 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
         hist["stock_name"] = stock_name
         indicator_records.append(hist)
     
-        step3_process_op.do_process_op(hist)
+        #step3_process_op.do_process_op(hist)
 
 
         # decision = step4_buy_decide.ma20_decide_buy(hist, holding_info=h)

@@ -86,30 +86,30 @@ def cal_rsi_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) 
     if regime == "bullish":
         if pct_rank <= 0.2:
             score += 1
-            reasons.append(f"多頭排列中RSI14={rsi_val:.1f}位於近{lookback}期相對低點(百分位{pct_rank:.0%})，回檔布局點")
+            reasons.append(f"多頭排列中，RSI14={rsi_val:.1f}位於近{lookback}期相對低點(百分位{pct_rank:.0%})，回檔布局點")
     elif regime == "bearish":
         if pct_rank >= 0.8:
             score -= 0.8
-            reasons.append(f"空頭排列中RSI14={rsi_val:.1f}位於近{lookback}期相對高點(百分位{pct_rank:.0%})，反彈動能近盡，加碼應更謹慎")
+            reasons.append(f"空頭排列中，RSI14={rsi_val:.1f}位於近{lookback}期相對高點(百分位{pct_rank:.0%})，反彈動能近盡，加碼應更謹慎")
         elif pct_rank <= 0.2:
             score += 0.3
-            reasons.append(f"空頭排列但RSI14={rsi_val:.1f}仍為相對低點，小額謹慎加碼")
+            reasons.append(f"空頭排列，但RSI14={rsi_val:.1f}仍為相對低點，小額謹慎加碼")
     else:
         long_term_bullish = latest["close"] > latest["ma60"]
         if long_term_bullish:
             if rsi_val < 35:
                 score += 1
-                reasons.append(f"盤整格局但中長期偏多(close>MA60)，RSI14={rsi_val:.1f} 逢低布局")
+                reasons.append(f"盤整格局，但中長期偏多(close>MA60)，RSI14={rsi_val:.1f}，逢低布局")
             elif rsi_val > 75:
                 score -= 1
-                reasons.append(f"盤整格局但中長期偏多(close>MA60)，RSI14={rsi_val:.1f} 過熱應減碼")
+                reasons.append(f"盤整格局，但中長期偏多(close>MA60)，RSI14={rsi_val:.1f}，過熱應減碼")
         else:
             if rsi_val > 75:
                 score -= 0.5
-                reasons.append(f"盤整格局但中長期偏空(close<MA60)，RSI14={rsi_val:.1f} 反彈過熱，提高警覺")
+                reasons.append(f"盤整格局，但中長期偏空(close<MA60)，RSI14={rsi_val:.1f}，反彈過熱，提高警覺")
             elif rsi_val < 35:
                 score += 0.3
-                reasons.append(f"盤整格局但中長期偏空(close<MA60)，RSI14={rsi_val:.1f} 小額謹慎布局")
+                reasons.append(f"盤整格局，但中長期偏空(close<MA60)，RSI14={rsi_val:.1f}，小額謹慎布局")
 
     reasons.append(f"目前趨勢格局: {regime}")
     return score
