@@ -6,6 +6,10 @@ import numpy as np
 import getpass
 import requests
 from datetime import date, timedelta
+from flask import Flask, jsonify, render_template
+import pandas as pd
+from datetime import datetime
+from apscheduler.schedulers.background import BackgroundScheduler
 
 import step1_my_kgi_func
 import step1_stocklist_func
@@ -15,9 +19,70 @@ import step3_indicators
 import step3_process_op
 import step4_buy_decide
 import step5_out_to_excel
+import misc_func
+import step6_web_func
 
 
 FINMIND_URL = "https://api.finmindtrade.com/api/v4/data"
+
+latest_results = []
+latest_update_time_str = ""
+
+def refresh_data():
+    global latest_results, latest_update_time_str
+    run_daily_check(holding_custom_sel=1)    
+    latest_update_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"Data refreshed at {latest_update_time_str}")
+
+
+def start_scheduler():
+    scheduler = BackgroundScheduler()
+    scheduler.add_job(
+        func=refresh_data,
+        trigger="interval",
+        minutes=1,   # 每 1 分鐘更新一次
+        id="stock_refresh_job",
+        replace_existing=True
+    )
+    scheduler.start()
+    return scheduler
+
+
+def create_app():
+    app = Flask(__name__)
+        
+    html_str = "Hello, World!"
+    df = pd.DataFrame(latest_results)
+    
+    df["close"] = df["close"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
+    df["ma5"] = df["ma5"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
+    df["ma20"] = df["ma20"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
+    df["ma60"] = df["ma60"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
+    df["rsi14"] = df["rsi14"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
+    df["scope"] = df["scope"].map(lambda x: f"{x:.1f}" if pd.notnull(x) else "")
+
+    table_html = df.to_html(
+            classes='stock-table',
+            index=False,
+            border=0
+    )
+    stocks = df.to_dict('records')
+
+
+    
+    @app.route('/')
+    def index():
+        table_html = df.to_html(classes='table', index=False)
+        return render_template(
+                   'stock_table.template',
+                   stocks=stocks,
+                   update_time=latest_update_time_str)
+    return app
+
+def run_app():
+    app = create_app()
+    app.run(debug=True, host='0.0.0.0')
+
 
 def _get_stock_name_map(token: str = "") -> dict:
     """
@@ -40,7 +105,7 @@ def _get_stock_name_map(token: str = "") -> dict:
 
 
 # ---------- 主流程 ----------
-def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, output_dir: str = "./output_dir/", write_excel: bool = True):
+def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, output_dir: str = "./output_dir/", write_excel: bool = False):
     if (holding_custom_sel == 0):
         holdings = step1_my_kgi_func.get_kgi_holdings()
     else:
@@ -50,14 +115,14 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
     all_results = []
     indicator_records = []
 
-    stock_name_map = _get_stock_name_map()
+    #stock_name_map = _get_stock_name_map()
 
     for h in holdings:
         stock_no = str(h["stock_no"]).strip()  # 強制轉字串，避免 0050 這類代號被當數字處理掉開頭的0
-        stock_name = stock_name_map.get(stock_no, "")
+        stock_name = h.get("stock_name", "")
 
         # hist = step2_my_twse_func.fetch_twse_history(stock_no, months_back=6)
-        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=120)
+        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=6)
         if hist.empty:
             all_results.append({
                 "scope": 0,
@@ -81,6 +146,7 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
         indicator_records.append(hist)
     
         #step3_process_op.do_process_op(hist)
+        #fig = misc_func.do_process_op(hist)
 
 
         # decision = step4_buy_decide.ma20_decide_buy(hist, holding_info=h)
@@ -95,11 +161,10 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
             "stock_no": stock_no,
             "stock_name": stock_name,            
             "close": decision["close"],
-            "ma5": last_row.get("ma5"),
-            "ma20": last_row.get("ma20"),
-            "ma60": last_row.get("ma60"),
-            "rsi14": last_row.get("rsi14"),
-            "weight_pct": h.get("weight_pct"),
+            "ma5": last_row.get("ma5_ta"),
+            "ma20": last_row.get("ma20_ta"),
+            "ma60": last_row.get("ma60_ta"),
+            "rsi14": last_row.get("rsi14_ta"),            
             "reasons": reasons_str,
             "buy": decision["buy"]
         })
@@ -114,11 +179,15 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
             })
 
     if write_excel:
-        step5_out_to_excel._export_to_excel(all_results, indicator_records, holding_custom_sel, output_dir)
+        step5_out_to_excel._export_to_excel(all_results, indicator_records, holding_custom_sel, output_dir)    
+        for o in orders:
+            print(f"[scope={o['scope']}] {o['stock_no']} {o['stock_name']}: 建議買進 @ {o['price']}｜原因：{o['reasons']}")
 
-    for o in orders:
-        print(f"[scope={o['scope']}] {o['stock_no']} {o['stock_name']}: 建議買進 @ {o['price']}｜原因：{o['reasons']}")
-
+    global latest_results, latest_update_time_str
+    latest_results = all_results
+    latest_update_time = datetime.now()
+    latest_update_time_str = latest_update_time.strftime("%Y-%m-%d %H:%M:%S")
+    print("run_daily_check done")
     return orders
 
 
@@ -126,5 +195,11 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
 
 if __name__ == "__main__":
     #today_orders = run_daily_check(0)
-    today_orders = run_daily_check(1)
+    #today_orders = run_daily_check(1)
+    refresh_data()
+    scheduler = start_scheduler()
+
+    run_app()
+    
+    
     

@@ -28,7 +28,7 @@ def cal_ma_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) -
     latest = df.iloc[-1]
     regime = detect_trend_regime(df)
 
-    bias20 = df["close"] / df["ma20"] - 1
+    bias20 = df["close"] / df["ma20_ta"] - 1
     latest_bias = bias20.iloc[-1]
     recent_bias = bias20.tail(lookback)
     pct_rank = (recent_bias < latest_bias).sum() / len(recent_bias)
@@ -64,9 +64,9 @@ def cal_macd_score(df: pd.DataFrame, reasons: list) -> float:
 def detect_trend_regime(df: pd.DataFrame) -> str:
     """依均線排列判斷目前所處的趨勢格局"""
     latest = df.iloc[-1]
-    if latest["ma5"] > latest["ma20"] > latest["ma60"]:
+    if latest["ma5_ta"] > latest["ma20_ta"] > latest["ma60_ta"]:
         return "bullish"
-    elif latest["ma5"] < latest["ma20"] < latest["ma60"]:
+    elif latest["ma5_ta"] < latest["ma20_ta"] < latest["ma60_ta"]:
         return "bearish"
     else:
         return "sideways"
@@ -79,9 +79,9 @@ def cal_rsi_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) 
 
     latest = df.iloc[-1]
     regime = detect_trend_regime(df)
-    recent_rsi = df["rsi14"].tail(lookback)
-    pct_rank = (recent_rsi < latest["rsi14"]).sum() / len(recent_rsi)
-    rsi_val = latest["rsi14"]          # 就是最新一筆的RSI14數值
+    recent_rsi = df["rsi14_ta"].tail(lookback)
+    pct_rank = (recent_rsi < latest["rsi14_ta"]).sum() / len(recent_rsi)
+    rsi_val = latest["rsi14_ta"]          # 就是最新一筆的RSI14數值
 
     if regime == "bullish":
         if pct_rank <= 0.2:
@@ -95,7 +95,7 @@ def cal_rsi_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) 
             score += 0.3
             reasons.append(f"空頭排列，但RSI14={rsi_val:.1f}仍為相對低點，小額謹慎加碼")
     else:
-        long_term_bullish = latest["close"] > latest["ma60"]
+        long_term_bullish = latest["close"] > latest["ma60_ta"]
         if long_term_bullish:
             if rsi_val < 35:
                 score += 1
@@ -111,7 +111,12 @@ def cal_rsi_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) 
                 score += 0.3
                 reasons.append(f"盤整格局，但中長期偏空(close<MA60)，RSI14={rsi_val:.1f}，小額謹慎布局")
 
-    reasons.append(f"目前趨勢格局: {regime}")
+    if regime == "bullish":
+        reasons.append(f"目前趨勢格局: 牛市")
+    elif regime == "bearish":
+        reasons.append(f"目前趨勢格局: 熊市")
+    else:
+        reasons.append(f"目前趨勢格局: 盤整")
     return score
 
 def decide_buy(df: pd.DataFrame, holding_info: dict | None = None, buy_scope_thr:float=0) -> dict:
@@ -125,7 +130,7 @@ def decide_buy(df: pd.DataFrame, holding_info: dict | None = None, buy_scope_thr
     latest = df.iloc[-1]
     score = 0
     reasons = []
-    score += cal_weight_pct_score(holding_info, reasons)
+    #score += cal_weight_pct_score(holding_info, reasons)
     score += cal_rsi_score_adaptive(df, reasons)
     score += cal_ma_score_adaptive(df, reasons)   # 這裡從 cal_ma_score 改成新版
     score += cal_macd_score(df, reasons)

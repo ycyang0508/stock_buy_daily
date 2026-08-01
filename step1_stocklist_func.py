@@ -38,6 +38,7 @@ def to_holdings_list(my_dump: pd.DataFrame) -> list[dict]:
             holdings.append(
                 {
                     "stock_no": row["Symbol"],
+                    "stock_name": row["SymbolName"],
                     "shares": row["NETQTY0"],
                     "avg_cost": row["AVG_PRICE0"],
                     "weight_pct": weight_pct,
