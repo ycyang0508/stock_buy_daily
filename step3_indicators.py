@@ -34,6 +34,18 @@ def compute_index_ta(df: pd.DataFrame) -> pd.DataFrame:
     df = pd.concat([df, macd_result], axis=1)
 
 
+    volume_col = None
+    for c in ["volume", "trade_volume", "Trading_Volume"]:
+        if c in df.columns:
+            volume_col = c
+            break
+
+    if volume_col is not None:
+        df["vol_ma5"] = df[volume_col].rolling(5).mean()
+        df["vol_ma20"] = df[volume_col].rolling(20).mean()
+        df["vol_ratio_5"] = df[volume_col] / df["vol_ma5"]
+        df["vol_ratio_20"] = df[volume_col] / df["vol_ma20"]
+
     return df
 
 

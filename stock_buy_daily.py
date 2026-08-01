@@ -47,7 +47,6 @@ def start_scheduler():
     scheduler.start()
     return scheduler
 
-
 def create_app():
     app = Flask(__name__)
         
@@ -59,6 +58,8 @@ def create_app():
     df["ma20"] = df["ma20"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
     df["ma60"] = df["ma60"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
     df["rsi14"] = df["rsi14"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
+    df["vol_ratio_m5"] = df["vol_ratio_m5"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
+    df["vol_ratio_m20"] = df["vol_ratio_m20"].map(lambda x: f"{x:.2f}" if pd.notnull(x) else "")
     df["scope"] = df["scope"].map(lambda x: f"{x:.1f}" if pd.notnull(x) else "")
 
     table_html = df.to_html(
@@ -67,8 +68,6 @@ def create_app():
             border=0
     )
     stocks = df.to_dict('records')
-
-
     
     @app.route('/')
     def index():
@@ -133,7 +132,9 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
                 "ma5": None,
                 "ma20": None,
                 "ma60": None,
-                "rsi14": None,                
+                "rsi14": None,             
+                "vol_ratio_m5": None,
+                "vol_ratio_m20": None,
                 "weight_pct": h.get("weight_pct"),
                 "reasons": "無歷史資料"
             })
@@ -164,7 +165,9 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
             "ma5": last_row.get("ma5_ta"),
             "ma20": last_row.get("ma20_ta"),
             "ma60": last_row.get("ma60_ta"),
-            "rsi14": last_row.get("rsi14_ta"),            
+            "rsi14": last_row.get("rsi14_ta"),     
+            "vol_ratio_m5": last_row.get("vol_ratio_5"),
+            "vol_ratio_m20": last_row.get("vol_ratio_20"),
             "reasons": reasons_str,
             "buy": decision["buy"]
         })
@@ -177,6 +180,10 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
                 "price": decision["close"],
                 "reasons": reasons_str
             })
+
+    #sort with scope desc
+    all_results.sort(key=lambda x: x["scope"], reverse=True)
+    orders.sort(key=lambda x: x["scope"], reverse=True)
 
     if write_excel:
         step5_out_to_excel._export_to_excel(all_results, indicator_records, holding_custom_sel, output_dir)    

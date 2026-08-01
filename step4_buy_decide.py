@@ -84,39 +84,117 @@ def cal_rsi_score_adaptive(df: pd.DataFrame, reasons: list, lookback: int = 20) 
     rsi_val = latest["rsi14_ta"]          # 就是最新一筆的RSI14數值
 
     if regime == "bullish":
+        reasons.append(f"趨勢: 牛市")
+    elif regime == "bearish":
+        reasons.append(f"趨勢: 熊市")
+    else:
+        reasons.append(f"趨勢: 盤整")
+
+    if regime == "bullish":
         if pct_rank <= 0.2:
             score += 1
-            reasons.append(f"多頭排列中，RSI14={rsi_val:.1f}位於近{lookback}期相對低點(百分位{pct_rank:.0%})，回檔布局點")
+            reasons.append(f"多頭，RSI14={rsi_val:.1f}，位於近{lookback}期相對低點(百分位{pct_rank:.0%})，回檔布局點")
     elif regime == "bearish":
         if pct_rank >= 0.8:
             score -= 0.8
-            reasons.append(f"空頭排列中，RSI14={rsi_val:.1f}位於近{lookback}期相對高點(百分位{pct_rank:.0%})，反彈動能近盡，加碼應更謹慎")
+            reasons.append(f"空頭，RSI14={rsi_val:.1f}，位於近{lookback}期相對高點(百分位{pct_rank:.0%})，反彈動能近盡，加碼應更謹慎")
         elif pct_rank <= 0.2:
             score += 0.3
-            reasons.append(f"空頭排列，但RSI14={rsi_val:.1f}仍為相對低點，小額謹慎加碼")
+            reasons.append(f"空頭，但RSI14={rsi_val:.1f}仍為相對低點，小額謹慎加碼")
     else:
         long_term_bullish = latest["close"] > latest["ma60_ta"]
         if long_term_bullish:
             if rsi_val < 35:
                 score += 1
-                reasons.append(f"盤整格局，但中長期偏多(close>MA60)，RSI14={rsi_val:.1f}，逢低布局")
+                reasons.append(f"盤整，但中長期偏多(close>MA60)，RSI14={rsi_val:.1f}，逢低布局")
             elif rsi_val > 75:
                 score -= 1
-                reasons.append(f"盤整格局，但中長期偏多(close>MA60)，RSI14={rsi_val:.1f}，過熱應減碼")
+                reasons.append(f"盤整，但中長期偏多(close>MA60)，RSI14={rsi_val:.1f}，過熱應減碼")
         else:
             if rsi_val > 75:
                 score -= 0.5
-                reasons.append(f"盤整格局，但中長期偏空(close<MA60)，RSI14={rsi_val:.1f}，反彈過熱，提高警覺")
+                reasons.append(f"盤整，但中長期偏空(close<MA60)，RSI14={rsi_val:.1f}，反彈過熱，提高警覺")
             elif rsi_val < 35:
                 score += 0.3
-                reasons.append(f"盤整格局，但中長期偏空(close<MA60)，RSI14={rsi_val:.1f}，小額謹慎布局")
+                reasons.append(f"盤整，但中長期偏空(close<MA60)，RSI14={rsi_val:.1f}，小額謹慎布局")
+    
+    return score
 
-    if regime == "bullish":
-        reasons.append(f"目前趨勢格局: 牛市")
-    elif regime == "bearish":
-        reasons.append(f"目前趨勢格局: 熊市")
-    else:
-        reasons.append(f"目前趨勢格局: 盤整")
+import pandas as pd
+
+def cal_volume_score(df: pd.DataFrame, reasons: list) -> float:
+    score = 0
+
+    if len(df) < 20:
+        return score
+
+    need_cols = ["close", "vol_ratio_5", "vol_ratio_20"]
+    for c in need_cols:
+        if c not in df.columns:
+            return score
+
+    latest = df.iloc[-1]
+    prev = df.iloc[-2]
+
+    if pd.isna(latest["vol_ratio_5"]) or pd.isna(latest["vol_ratio_20"]):
+        return score
+
+    price_up = latest["close"] > prev["close"]
+    price_down = latest["close"] < prev["close"]
+
+    # 價漲量增：短中期都放量，最強
+    if price_up and latest["vol_ratio_5"] >= 1.5 and latest["vol_ratio_20"] >= 1.2:
+        score += 0.8
+        reasons.append("價漲且短中期量能同步放大，上漲有資金支持")
+
+    # 價漲量增：只有短期明顯放量
+    elif price_up and latest["vol_ratio_5"] >= 1.3:
+        score += 0.5
+        reasons.append("價漲量增，短線動能轉強")
+
+    # 價漲量縮
+    elif price_up and latest["vol_ratio_5"] < 0.8:
+        score -= 0.3
+        reasons.append("價漲量縮，追價意願不足")
+
+    # 價跌量增：短中期都放量，偏空
+    elif price_down and latest["vol_ratio_5"] >= 1.5 and latest["vol_ratio_20"] >= 1.2:
+        score -= 0.8
+        reasons.append("價跌且短中期量能同步放大，賣壓偏重")
+
+    # 價跌量增：短期放量
+    elif price_down and latest["vol_ratio_5"] >= 1.3:
+        score -= 0.5
+        reasons.append("價跌量增，短線賣壓升高")
+
+    # 價跌量縮
+    elif price_down and latest["vol_ratio_5"] < 0.8:
+        score += 0.2
+        reasons.append("價跌量縮，賣壓暫時不重")
+
+    return score
+
+def cal_volume_breakout_score(df: pd.DataFrame, reasons: list) -> float:
+    score = 0
+
+    if len(df) < 20:
+        return score
+
+    need_cols = ["close", "vol_ratio_5", "vol_ratio_20"]
+    for c in need_cols:
+        if c not in df.columns:
+            return score
+
+    latest = df.iloc[-1]
+    prev_high_20 = df["close"].iloc[-20:-1].max()
+
+    if pd.isna(latest["vol_ratio_5"]) or pd.isna(latest["vol_ratio_20"]):
+        return score
+
+    if latest["close"] > prev_high_20 and latest["vol_ratio_5"] >= 1.5 and latest["vol_ratio_20"] >= 1.2:
+        score += 0.8
+        reasons.append("爆量突破近20日高點，量價結構轉強")
+
     return score
 
 def decide_buy(df: pd.DataFrame, holding_info: dict | None = None, buy_scope_thr:float=0) -> dict:
@@ -133,6 +211,8 @@ def decide_buy(df: pd.DataFrame, holding_info: dict | None = None, buy_scope_thr
     #score += cal_weight_pct_score(holding_info, reasons)
     score += cal_rsi_score_adaptive(df, reasons)
     score += cal_ma_score_adaptive(df, reasons)   # 這裡從 cal_ma_score 改成新版
-    score += cal_macd_score(df, reasons)
+    score += cal_macd_score(df, reasons)    
+    score += cal_volume_score(df, reasons)
+    #score += cal_volume_breakout_score(df, reasons)
     buy_signal = score >= buy_scope_thr
     return {"buy": buy_signal, "score": round(score, 2), "close": latest["close"], "reasons": reasons}
