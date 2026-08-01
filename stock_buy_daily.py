@@ -28,6 +28,31 @@ FINMIND_URL = "https://api.finmindtrade.com/api/v4/data"
 latest_results = []
 latest_update_time_str = ""
 
+def get_action_advice(row: dict) -> tuple[str, str, str]:
+    close = row.get("close")
+    ma20 = row.get("ma20")
+    rsi14 = row.get("rsi14")
+    vol5 = row.get("vol_ratio_5")
+    vol20 = row.get("vol_ratio_20")
+    score = row.get("scope", 0)
+
+    if close is None or ma20 is None:
+        return ("觀望", "-", "資料不足")
+
+    stop_loss = round(ma20 * 0.98, 2)
+
+    if score >= 0.7 and vol5 is not None and vol20 is not None:
+        if vol5 >= 1.5 and vol20 >= 1.2:
+            if rsi14 is not None and rsi14 >= 68:
+                return ("分批買", f"{stop_loss}", "量價強，但 RSI 偏高，避免一次追價")
+            return ("可買進", f"{stop_loss}", "量價結構佳，可留意進場")
+        return ("分批買", f"{stop_loss}", "分數達標，但量能未完全共振")
+
+    if score >= 0.6:
+        return ("觀察", f"{stop_loss}", "接近買點，等量能或價格再確認")
+
+    return ("觀望", f"{stop_loss}", "分數不足，暫不建議進場")
+
 def refresh_data():
     global latest_results, latest_update_time_str
     run_daily_check(holding_custom_sel=1)    
@@ -104,7 +129,7 @@ def _get_stock_name_map(token: str = "") -> dict:
 
 
 # ---------- 主流程 ----------
-def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, output_dir: str = "./output_dir/", write_excel: bool = False):
+def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 0.6, output_dir: str = "./output_dir/", write_excel: bool = False):
     if (holding_custom_sel == 0):
         holdings = step1_my_kgi_func.get_kgi_holdings()
     else:
@@ -151,26 +176,33 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
 
 
         # decision = step4_buy_decide.ma20_decide_buy(hist, holding_info=h)
-        decision = step4_buy_decide.decide_buy(hist, holding_info=h,buy_scope_thr=buy_scope_thr)
+        decision = step4_buy_decide.decide_buy(hist,buy_scope_thr=buy_scope_thr)
 
         reasons_str = ", ".join(decision["reasons"]) if decision.get("reasons") else ""
 
         last_row = hist.iloc[-1]
 
-        all_results.append({
+        result_row = {
             "scope": decision["score"],
             "stock_no": stock_no,
-            "stock_name": stock_name,            
+            "stock_name": stock_name,
             "close": decision["close"],
             "ma5": last_row.get("ma5_ta"),
             "ma20": last_row.get("ma20_ta"),
             "ma60": last_row.get("ma60_ta"),
-            "rsi14": last_row.get("rsi14_ta"),     
+            "rsi14": last_row.get("rsi14_ta"),
             "vol_ratio_m5": last_row.get("vol_ratio_5"),
             "vol_ratio_m20": last_row.get("vol_ratio_20"),
             "reasons": reasons_str,
             "buy": decision["buy"]
-        })
+        }
+
+        action, stop_loss, risk_note = get_action_advice(result_row)
+        result_row["action"] = action
+        result_row["stop_loss"] = stop_loss
+        result_row["risk_note"] = risk_note
+
+        all_results.append(result_row)
 
         if decision["buy"]:
             orders.append({
@@ -197,9 +229,6 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 1.5, outp
     print("run_daily_check done")
     return orders
 
-
-
-
 if __name__ == "__main__":
     #today_orders = run_daily_check(0)
     #today_orders = run_daily_check(1)
@@ -208,5 +237,4 @@ if __name__ == "__main__":
 
     run_app()
     
-    
-    
+     
