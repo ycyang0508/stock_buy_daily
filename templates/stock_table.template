@@ -21,8 +21,7 @@
             <th> Vol Ratio m20 </th>
             <th>分數</th>
             <th>原因</th>
-            <th>建議動作</th>
-            <th>建議停損</th>
+            <th>建議動作</th>            
             <th>風險提醒</th>
         </tr>
 
@@ -39,8 +38,7 @@
             <td>{{ s["vol_ratio_m20"] }}</td>
             <td>{{ s["scope"] }}</td>
             <td>{{ s["reasons"] }}</td>
-            <td>{{ s["action"] }}</td>
-            <td>{{ s["stop_loss"] }}</td>
+            <td>{{ s["action"] }}</td>            
             <td>{{ s["risk_note"] }}</td>
         </tr>
         {% endfor %}
