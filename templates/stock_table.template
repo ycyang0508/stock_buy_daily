@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>股票監控表</title>
+</head>
+<body>
+    <h1>股票監控表</h1>
+    <p>資料更新時間：{{ update_time }}</p>
+
+    <table border="1">
+        <tr>
+            <th>股票代號</th>
+            <th>股票名稱</th>
+            <th> 收盤價 </th>
+            <th> MA 5 </th>
+            <th> MA 20 </th>
+            <th> MA 60 </th>
+            <th> RSI14 </th>
+            <th> Vol Ratio m5 </th>
+            <th> Vol Ratio m20 </th>
+            <th>分數</th>
+            <th>原因</th>
+        </tr>
+
+        {% for s in stocks %}
+        <tr>
+            <td>{{ s["stock_no"] }}</td>
+            <td>{{ s["stock_name"] }}</td>
+            <td>{{ s["close"] }}</td>
+            <td>{{ s["ma5"] }}</td>
+            <td>{{ s["ma20"] }}</td>
+            <td>{{ s["ma60"] }}</td>
+            <td>{{ s["rsi14"] }}</td>
+            <td>{{ s["vol_ratio_m5"] }}</td>
+            <td>{{ s["vol_ratio_m20"] }}</td>
+            <td>{{ s["scope"] }}</td>
+            <td>{{ s["reasons"] }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>     
