@@ -18,11 +18,14 @@
             <th> MA 60 </th>
             <th> RSI14 </th>
             <th> Vol Ratio m5 </th>
-            <th> Vol Ratio m20 </th>
-            <th>分數</th>
-            <th>原因</th>
-            <th>建議動作</th>            
-            <th>風險提醒</th>
+            <th> Vol Ratio m20 </th>            
+            <th>分數</th>            
+            <th>Reason</th>   
+            <th>Trend</th>
+            <th>Momentum</th>
+            <th>Volume</th>            
+            <th>MA_structure</th>
+            <th>Range_state</th>
         </tr>
 
         {% for s in stocks %}
@@ -35,11 +38,14 @@
             <td>{{ s["ma60"] }}</td>
             <td>{{ s["rsi14"] }}</td>
             <td>{{ s["vol_ratio_m5"] }}</td>
-            <td>{{ s["vol_ratio_m20"] }}</td>
+            <td>{{ s["vol_ratio_m20"] }}</td>            
             <td>{{ s["scope"] }}</td>
-            <td>{{ s["reasons"] }}</td>
-            <td>{{ s["action"] }}</td>            
-            <td>{{ s["risk_note"] }}</td>
+            <td>{{ s["reasons"] }}</td>     
+            <td>{{ s["trend"] }}</td>
+            <td>{{ s["momentum"] }}</td>
+            <td>{{ s["volume"] }}</td>
+            <td>{{ s["ma_structure"] }}</td>
+            <td>{{ s["range_state"] }}</td>            
         </tr>
         {% endfor %}
     </table>

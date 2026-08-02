@@ -23,6 +23,10 @@ def get_stock_summary() -> pd.DataFrame:
             ["009820"   ,"元大納斯達克精選", 5000, 100, 0, 0, 0, 0],
             ["00911"    ,"兆豐洲際半導體", 5000, 100, 0, 0, 0, 0],
     ]       
+
+    data_small = [ 
+            ["0050", "元大台灣50", 5000, 100, 0, 0, 0, 0]         
+    ]       
     df = pd.DataFrame(data, columns=column)
     return df
 

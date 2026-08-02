@@ -11,9 +11,9 @@ def weighted_group_score(items: list[tuple[float, float]]) -> float:
 
 def detect_trend_regime(df: pd.DataFrame) -> str:
     latest = df.iloc[-1]
-    if latest["ma5_ta"] > latest["ma20_ta"] > latest["ma60_ta"]:
+    if latest["ma5"] > latest["ma20"] > latest["ma60"]:
         return "bullish"
-    elif latest["ma5_ta"] < latest["ma20_ta"] < latest["ma60_ta"]:
+    elif latest["ma5"] < latest["ma20"] < latest["ma60"]:
         return "bearish"
     else:
         return "sideways"
@@ -37,7 +37,7 @@ def score_ma_bias(df: pd.DataFrame, reasons: list, lookback: int = 20) -> float:
         return 0.5
 
     regime = detect_trend_regime(df)
-    bias20 = df["close"] / df["ma20_ta"] - 1
+    bias20 = df["close"] / df["ma20"] - 1
     latest_bias = bias20.iloc[-1]
     recent_bias = bias20.tail(lookback)
     pct_rank = (recent_bias < latest_bias).sum() / len(recent_bias)
@@ -70,9 +70,9 @@ def score_rsi(df: pd.DataFrame, reasons: list, lookback: int = 20) -> float:
 
     latest = df.iloc[-1]
     regime = detect_trend_regime(df)
-    recent_rsi = df["rsi14_ta"].tail(lookback)
-    pct_rank = (recent_rsi < latest["rsi14_ta"]).sum() / len(recent_rsi)
-    rsi_val = latest["rsi14_ta"]
+    recent_rsi = df["rsi14"].tail(lookback)
+    pct_rank = (recent_rsi < latest["rsi14"]).sum() / len(recent_rsi)
+    rsi_val = latest["rsi14"]
 
     if regime == "bullish":
         if pct_rank <= 0.2:
@@ -94,7 +94,7 @@ def score_rsi(df: pd.DataFrame, reasons: list, lookback: int = 20) -> float:
             return 0.35
 
     else:
-        if latest["close"] > latest["ma60_ta"]:
+        if latest["close"] > latest["ma60"]:
             if rsi_val < 35:
                 reasons.append(f"盤整偏多，RSI14={rsi_val:.1f}，偏低可布局")
                 return 0.8

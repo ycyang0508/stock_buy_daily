@@ -28,51 +28,12 @@ FINMIND_URL = "https://api.finmindtrade.com/api/v4/data"
 latest_results = []
 latest_update_time_str = ""
 
-def get_action_advice(row: dict) -> tuple[str, str, str]:
-    close = row.get("close")
-    ma20 = row.get("ma20")
-    rsi14 = row.get("rsi14")
-    vol5 = row.get("vol_ratio_5")
-    vol20 = row.get("vol_ratio_20")
-    score = row.get("scope", 0)
-
-    if close is None or ma20 is None:
-        return ("觀望", "-", "資料不足")
-
-    stop_loss = round(ma20 * 0.98, 2)
-
-    if score >= 0.7 and vol5 is not None and vol20 is not None:
-        if vol5 >= 1.5 and vol20 >= 1.2:
-            if rsi14 is not None and rsi14 >= 68:
-                return ("分批買", f"{stop_loss}", "量價強，但 RSI 偏高，避免一次追價")
-            return ("可買進", f"{stop_loss}", "量價結構佳，可留意進場")
-        return ("分批買", f"{stop_loss}", "分數達標，但量能未完全共振")
-
-    if score >= 0.6:
-        return ("觀察", f"{stop_loss}", "接近買點，等量能或價格再確認")
-
-    return ("觀望", f"{stop_loss}", "分數不足，暫不建議進場")
-
-def refresh_data():
-    global latest_results, latest_update_time_str
-    run_daily_check(holding_custom_sel=1)    
-    latest_update_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    print(f"Data refreshed at {latest_update_time_str}")
-
-
-def start_scheduler():
-    scheduler = BackgroundScheduler()
-    scheduler.add_job(
-        func=refresh_data,
-        trigger="interval",
-        minutes=1,   # 每 1 分鐘更新一次
-        id="stock_refresh_job",
-        replace_existing=True
-    )
-    scheduler.start()
-    return scheduler
 
 def create_app():
+    
+    global latest_results, latest_update_time_str
+    
+
     app = Flask(__name__)
         
     html_str = "Hello, World!"
@@ -107,25 +68,125 @@ def run_app():
     app = create_app()
     app.run(debug=True, host='0.0.0.0')
 
+def refresh_data():
+    global latest_results, latest_update_time_str
+    run_daily_check(holding_custom_sel=1)    
+    latest_update_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"Data refreshed at {latest_update_time_str}")
 
-def _get_stock_name_map(token: str = "") -> dict:
-    """
-    透過 FinMind TaiwanStockInfo dataset 取得「股票代號→中文名稱」對照表。
-    這個 dataset 一次回傳全市場(上市+上櫃)代號與名稱，適合快取起來重複使用。
-    """
-    params = {"dataset": "TaiwanStockInfo"}
-    if token:
-        params["token"] = token
-    try:
-        resp = requests.get(FINMIND_URL, params=params, timeout=10)
-        payload = resp.json()
-        if payload.get("status") != 200 or not payload.get("data"):
-            return {}
-        info_df = pd.DataFrame(payload["data"])
-        info_df["stock_id"] = info_df["stock_id"].astype(str)
-        return dict(zip(info_df["stock_id"], info_df["stock_name"]))
-    except Exception:
-        return {}
+
+def start_scheduler():
+    scheduler = BackgroundScheduler()
+    scheduler.add_job(
+        func=refresh_data,
+        trigger="interval",
+        days=1,   # 每 1 天更新一次
+        id="stock_refresh_job",
+        replace_existing=True
+    )
+    scheduler.start()
+    return scheduler
+
+def detect_trend_state(row):
+    close = row["close"]
+    ma20 = row["ma20"]
+    ma60 = row["ma60"]
+    ma240 = row["ma240"]
+
+    if close > ma20 > ma60 > ma240:
+        return "強勢多頭"
+    elif close > ma20 and close > ma60:
+        return "多頭"
+    elif close < ma20 < ma60 < ma240:
+        return "強勢空頭"
+    elif close < ma20 and close < ma60:
+        return "空頭"
+    else:
+        return "盤整"
+
+
+def detect_momentum_state(row):
+    rsi = row["rsi14"]
+
+    if rsi >= 70:
+        return "強勢延伸"
+    elif rsi >= 60:
+        return "動能偏強"
+    elif rsi <= 30:
+        return "超賣"
+    elif rsi <= 40:
+        return "動能偏弱"
+    else:
+        return "動能中性"
+
+
+def detect_volume_state(row):
+    vol_ratio = row["vol_ratio_m20"]
+
+    if vol_ratio >= 2.0:
+        return "爆量"
+    elif vol_ratio >= 1.5:
+        return "量能放大"
+    elif vol_ratio <= 0.8:
+        return "量縮"
+    else:
+        return "量能正常"
+
+
+def detect_ma_structure(row):
+    close = row["close"]
+    ma20 = row["ma20"]
+    ma60 = row["ma60"]
+    ma240 = row["ma240"]
+
+    if close > ma20 and close > ma60 and close > ma240:
+        return "站上主要均線"
+    elif close < ma20 and close < ma60 and close < ma240:
+        return "跌破主要均線"
+    else:
+        return "均線位置分歧"
+
+
+def build_warning_flags(row):
+    flags = []
+
+    close = row["close"]
+    ma20 = row["ma20"]
+    ma60 = row["ma60"]
+    rsi = row["rsi14"]
+    vol_ratio = row["vol_ratio_m20"]
+
+    trend_state = detect_trend_state(row)
+
+    if trend_state in ["強勢多頭", "多頭"]:
+        if close < ma20:
+            flags.append("失守短期支撐")
+        if rsi < 50:
+            flags.append("動能轉弱")
+    elif trend_state in ["強勢空頭", "空頭"]:
+        if vol_ratio >= 2.0 and rsi < 30:
+            flags.append("恐慌性賣壓")
+    else:
+        if close < ma20 and close < ma60:
+            flags.append("區間下緣轉弱")
+        if close > ma20 and vol_ratio >= 1.5:
+            flags.append("區間上緣突破嘗試")
+
+    if close < ma60:
+        flags.append("跌破中期均線")
+
+    return flags if flags else ["無明顯警示"]
+
+
+def summarize_indicators(row):
+    return {
+        "trend": detect_trend_state(row),
+        "momentum": detect_momentum_state(row),
+        "volume": detect_volume_state(row),
+        "ma_structure": detect_ma_structure(row),
+        "range_state": "突破區間高點" if row["breakout_20d"] else "仍在區間內",
+        "warning_flags": build_warning_flags(row)
+    }
 
 
 # ---------- 主流程 ----------
@@ -146,7 +207,7 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 0.6, outp
         stock_name = h.get("stock_name", "")
 
         # hist = step2_my_twse_func.fetch_twse_history(stock_no, months_back=6)
-        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=6)
+        hist = step2_my_finmind_func.fetch_finmind_history(stock_no, months_back=24)
         if hist.empty:
             all_results.append({
                 "scope": 0,
@@ -186,24 +247,20 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 0.6, outp
             "scope": decision["score"],
             "stock_no": stock_no,
             "stock_name": stock_name,
-            "close": decision["close"],
-            "ma5": last_row.get("ma5_ta"),
-            "ma20": last_row.get("ma20_ta"),
-            "ma60": last_row.get("ma60_ta"),
-            "rsi14": last_row.get("rsi14_ta"),
-            "vol_ratio_m5": last_row.get("vol_ratio_5"),
-            "vol_ratio_m20": last_row.get("vol_ratio_20"),
+            "close": last_row["close"],
+            "ma5": last_row.get("ma5"),
+            "ma20": last_row.get("ma20"),
+            "ma60": last_row.get("ma60"),
+            "rsi14": last_row.get("rsi14"),
+            "vol_ratio_m5": last_row.get("vol_ratio_m5"),
+            "vol_ratio_m20": last_row.get("vol_ratio_m20"),
             "reasons": reasons_str,
             "buy": decision["buy"]
         }
-
-        action, stop_loss, risk_note = get_action_advice(result_row)
-        result_row["action"] = action
-        result_row["stop_loss"] = stop_loss
-        result_row["risk_note"] = risk_note
-
+                
+        result_row.update(summarize_indicators(last_row))
         all_results.append(result_row)
-
+        
         if decision["buy"]:
             orders.append({
                 "scope":  decision["score"],
@@ -214,8 +271,8 @@ def run_daily_check(holding_custom_sel: int = 0,buy_scope_thr :float = 0.6, outp
             })
 
     #sort with scope desc
-    all_results.sort(key=lambda x: x["scope"], reverse=True)
-    orders.sort(key=lambda x: x["scope"], reverse=True)
+    #all_results.sort(key=lambda x: x["scope"], reverse=True)
+    #orders.sort(key=lambda x: x["scope"], reverse=True)
 
     if write_excel:
         step5_out_to_excel._export_to_excel(all_results, indicator_records, holding_custom_sel, output_dir)    

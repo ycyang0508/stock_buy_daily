@@ -24,15 +24,23 @@ def compute_short_index(df: pd.DataFrame) -> pd.DataFrame:
 def compute_index_ta(df: pd.DataFrame) -> pd.DataFrame:
 
  
-    df["ma5_ta"] = df.ta.sma(length=5)
-    df["ma20_ta"] = df.ta.sma(length=20)
-    df["ma60_ta"] = df.ta.sma(length=60)
-    df["rsi14_ta"] = df.ta.rsi(length=14)
+    df["ma5"] = df.ta.sma(length=5)
+    df["ma20"] = df.ta.sma(length=20)
+    df["ma60"] = df.ta.sma(length=60)
+    
+    if len(df) >= 120: df["ma120"] = df.ta.sma(length=120)
+    else: df["ma120"] = float("nan")
+
+    if len(df) >= 240: df["ma240"] = df.ta.sma(length=240)
+    else: df["ma240"] = float("nan")
+
+    df["rsi14"] = df.ta.rsi(length=14)
     #df["macd_ta"] = df.ta.macd(fast=12, slow=26, signal=9)["MACD_12_26_9"]
     macd_result = df.ta.macd(fast=12, slow=26, signal=9)
     macd_result.columns = ["dif", "macd_hist", "dea"]
     df = pd.concat([df, macd_result], axis=1)
 
+    df["prev_20d_high"] = df["high"].rolling(20).max().shift(1)
 
     volume_col = None
     for c in ["volume", "trade_volume", "Trading_Volume"]:
@@ -43,8 +51,11 @@ def compute_index_ta(df: pd.DataFrame) -> pd.DataFrame:
     if volume_col is not None:
         df["vol_ma5"] = df[volume_col].rolling(5).mean()
         df["vol_ma20"] = df[volume_col].rolling(20).mean()
-        df["vol_ratio_5"] = df[volume_col] / df["vol_ma5"]
-        df["vol_ratio_20"] = df[volume_col] / df["vol_ma20"]
+        df["vol_ratio_m5"] = df[volume_col] / df["vol_ma5"]
+        df["vol_ratio_m20"] = df[volume_col] / df["vol_ma20"]
+        df["breakout_20d"] = (  (df["close"] > df["prev_20d_high"]) & (df["vol_ratio_m20"] >= 1.5)
+    )
+
 
     return df
 
